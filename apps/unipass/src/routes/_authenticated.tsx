@@ -1,17 +1,16 @@
-import { createRoute, redirect, Outlet } from '@tanstack/react-router'
-import { rootRoute } from './__root'
-import { store } from '../store/store'
-
-const RouteComp = () => <Outlet />
+import { createRoute, Outlet, redirect } from '@tanstack/react-router';
+import { rootRoute } from './__root';
+import { api } from '../app/shared/api';
 
 export const authenticatedRoute = createRoute({
   getParentRoute: () => rootRoute,
-  id: '_authenticated',   
-  beforeLoad: () => {
-    const isUserLoggedIn = store.getState().auth.isLogin
-    if (!isUserLoggedIn) {
-      throw redirect({ to: '/auth' })
+  id: '_authenticated',
+  beforeLoad: async () => {
+    try {
+      await api.get('/auth/me');
+    } catch {
+      throw redirect({ to: '/auth' });
     }
   },
-  component: RouteComp,
-})
+  component: () => <Outlet />,
+});
