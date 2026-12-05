@@ -10,6 +10,11 @@ export default defineConfig(() => ({
   server: {
     port: 3000,
     host: 'localhost',
+    proxy: {
+      '/api': { target: 'http://localhost:3001', changeOrigin: true },
+      '/oauth': { target: 'http://localhost:3001', changeOrigin: true },
+      '/.well-known': { target: 'http://localhost:3001', changeOrigin: true },
+    },
   },
   preview: {
     port: 3001,
