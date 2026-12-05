@@ -2,7 +2,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { eq, desc, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../infrastructure/database/client';
-import { users, oauthClients, sessions, organizations } from '../infrastructure/database/schema';
+import { users, oauthClients, sessions, organizations, auditLogs } from '../infrastructure/database/schema';
 import { requireAdmin } from '../middleware/auth.middleware';
 
 const router = Router();
@@ -59,6 +59,33 @@ router.patch('/users/:id/role', async (req: Request, res: Response, next: NextFu
       .where(eq(users.id, String(req.params.id)))
       .returning({ id: users.id, role: users.role });
     res.json({ user: updated });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/users/:id/status', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const body = z.object({ status: z.enum(['active', 'suspended']) }).parse(req.body);
+    const [updated] = await db
+      .update(users)
+      .set({ status: body.status, updatedAt: new Date() })
+      .where(eq(users.id, String(req.params.id)))
+      .returning({ id: users.id, status: users.status });
+    res.json({ user: updated });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/audit-logs', async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    const rows = await db
+      .select()
+      .from(auditLogs)
+      .orderBy(desc(auditLogs.createdAt))
+      .limit(100);
+    res.json({ logs: rows });
   } catch (err) {
     next(err);
   }

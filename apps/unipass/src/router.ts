@@ -1,5 +1,10 @@
 import { createRouter } from '@tanstack/react-router';
-import { rootRoute } from './routes/__root';
+import {
+  rootRoute,
+  PendingScreen,
+  NotFoundScreen,
+  ErrorScreen,
+} from './routes/__root';
 import { indexRoute } from './routes/index';
 import { authRoute } from './routes/auth';
 import { dashboardRoute } from './routes/dashboard';
@@ -35,4 +40,9 @@ const routeTree = rootRoute.addChildren([
   ]),
 ]);
 
-export const router = createRouter({ routeTree });
+export const router = createRouter({
+  routeTree,
+  defaultPendingComponent: PendingScreen,
+  defaultNotFoundComponent: NotFoundScreen,
+  defaultErrorComponent: ErrorScreen,
+});

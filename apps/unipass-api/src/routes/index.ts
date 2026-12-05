@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { sql } from 'drizzle-orm';
 import authRoutes from './auth.routes';
 import clientRoutes from './client.routes';
 import userRoutes from './user.routes';
@@ -8,20 +9,21 @@ import organizationRoutes from './organization.routes';
 import adminRoutes from './admin.routes';
 import rbacRoutes from './rbac.routes';
 import { rateLimit } from '../middleware/rate-limit.middleware';
-import { pool } from '../infrastructure/database/client';
+import { db } from '../infrastructure/database/client';
+import { env } from '../config/env';
 
 const router = Router();
 
-router.get('/health', (_req, res) => {
-  res.json({ status: 'ok', service: 'unipass-api' });
-});
-
-router.get('/ready', async (_req, res) => {
+router.get('/health', async (_req, res) => {
+  if (!env.DATABASE_URL) {
+    res.json({ status: 'ok', service: 'unipass-api', db: 'unconfigured' });
+    return;
+  }
   try {
-    await pool.query('SELECT 1');
-    res.json({ status: 'ok', service: 'unipass-api' });
+    await db.execute(sql`SELECT 1`);
+    res.json({ status: 'ok', service: 'unipass-api', db: 'connected' });
   } catch {
-    res.status(503).json({ status: 'degraded', service: 'unipass-api' });
+    res.status(503).json({ status: 'degraded', service: 'unipass-api', db: 'error' });
   }
 });
 

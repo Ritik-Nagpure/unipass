@@ -1,9 +1,11 @@
-import { createRoute } from '@tanstack/react-router'
-import { authenticatedRoute } from './_authenticated'
-import ProfilePage from '../app/features/profile' 
+import { createRoute, redirect } from '@tanstack/react-router';
+import { authenticatedRoute } from './_authenticated';
 
 export const profileRoute = createRoute({
   getParentRoute: () => authenticatedRoute,
   path: '/profile',
-  component: ProfilePage,
-})
+  beforeLoad: () => {
+    throw redirect({ to: '/dashboard' });
+  },
+  component: () => null,
+});

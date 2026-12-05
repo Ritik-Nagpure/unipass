@@ -33,6 +33,8 @@ export default function Dashboard() {
   const [newPassword, setNewPassword] = useState('');
   const [pwMessage, setPwMessage] = useState('');
 
+  const [loading, setLoading] = useState(true);
+
   const loadAll = async () => {
     const [meRes, clientsRes, consentsRes, sessionsRes, orgsRes, myRolesRes] = await Promise.all([
       api.get('/auth/me'),
@@ -42,30 +44,35 @@ export default function Dashboard() {
       api.get('/organizations'),
       api.get('/rbac/my-roles'),
     ]);
+    if (!meRes.data?.user?.id) {
+      throw new Error('Unauthorized');
+    }
     setUser(meRes.data.user);
     setFirstName(meRes.data.user?.firstName || '');
     setLastName(meRes.data.user?.lastName || '');
-    setClients(clientsRes.data.clients);
-    setConsents(consentsRes.data.consents);
-    setSessions(sessionsRes.data.sessions);
-    setOrgs(orgsRes.data.organizations);
-    setMyRoles(myRolesRes.data.roles);
+    setClients(Array.isArray(clientsRes.data?.clients) ? clientsRes.data.clients : []);
+    setConsents(Array.isArray(consentsRes.data?.consents) ? consentsRes.data.consents : []);
+    setSessions(Array.isArray(sessionsRes.data?.sessions) ? sessionsRes.data.sessions : []);
+    setOrgs(Array.isArray(orgsRes.data?.organizations) ? orgsRes.data.organizations : []);
+    setMyRoles(Array.isArray(myRolesRes.data?.roles) ? myRolesRes.data.roles : []);
     if (meRes.data.user?.role === 'admin') {
       const [statsRes, usersRes, rolesRes] = await Promise.all([
         api.get('/admin/stats'),
         api.get('/admin/users'),
         api.get('/rbac/roles'),
       ]);
-      setAdminStats(statsRes.data.stats);
-      setAdminUsers(usersRes.data.users);
-      setAllRoles(rolesRes.data.roles);
+      setAdminStats(statsRes.data?.stats || null);
+      setAdminUsers(Array.isArray(usersRes.data?.users) ? usersRes.data.users : []);
+      setAllRoles(Array.isArray(rolesRes.data?.roles) ? rolesRes.data.roles : []);
     }
   };
 
   useEffect(() => {
-    loadAll().catch(() => {
-      window.location.href = '/auth';
-    });
+    loadAll()
+      .then(() => setLoading(false))
+      .catch(() => {
+        window.location.href = '/auth';
+      });
   }, []);
 
   const handleCreateApp = async (e: React.FormEvent) => {
@@ -134,6 +141,14 @@ export default function Dashboard() {
   };
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#f8f7fc] dark:bg-[#0d0a1a] text-slate-600 dark:text-slate-300 text-sm">
+        Loading dashboard...
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-[#f8f7fc] dark:bg-[#0d0a1a] text-slate-900 dark:text-slate-100">
@@ -695,13 +710,37 @@ export default function Dashboard() {
               {adminUsers.map((u) => (
                 <div
                   key={u.id}
-                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex items-center justify-between"
+                  className="bg-white dark:bg-[#130f26] border border-violet-200/80 dark:border-violet-500/25 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div>
                     <p className="font-medium text-sm">{u.email}</p>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
                       Role: {u.role} · Status: {u.status}
                     </p>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={async () => {
+                        await api.patch(`/admin/users/${u.id}/role`, {
+                          role: u.role === 'admin' ? 'user' : 'admin',
+                        });
+                        await loadAll();
+                      }}
+                      className="text-xs border border-violet-200 dark:border-violet-500/30 rounded-lg px-3 py-1.5 hover:bg-violet-50 dark:hover:bg-violet-500/10"
+                    >
+                      Make {u.role === 'admin' ? 'User' : 'Admin'}
+                    </button>
+                    <button
+                      onClick={async () => {
+                        await api.patch(`/admin/users/${u.id}/status`, {
+                          status: u.status === 'active' ? 'suspended' : 'active',
+                        });
+                        await loadAll();
+                      }}
+                      className="text-xs border border-red-300 dark:border-red-500/40 text-red-600 dark:text-red-400 rounded-lg px-3 py-1.5 hover:bg-red-50 dark:hover:bg-red-950/30"
+                    >
+                      {u.status === 'active' ? 'Suspend' : 'Activate'}
+                    </button>
                   </div>
                 </div>
               ))}

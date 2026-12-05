@@ -246,10 +246,18 @@ router.get('/me', requireAuth, async (req: Request, res: Response, next: NextFun
   }
 });
 
+router.get('/providers', (_req: Request, res: Response) => {
+  res.json({
+    google: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
+    github: Boolean(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET),
+  });
+});
+
 // --- Google OAuth2 Social Login ---
-router.get('/google', (req: Request, res: Response, next: NextFunction) => {
+router.get('/google', (req: Request, res: Response) => {
   if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
-    return next(new AppError('Google OAuth is not configured', 501, 'OAUTH_NOT_CONFIGURED'));
+    res.redirect('/auth?error=' + encodeURIComponent('Google OAuth is not configured'));
+    return;
   }
   const state = randomToken(16);
   const returnTo = typeof req.query.returnTo === 'string' ? req.query.returnTo : '/dashboard';
@@ -314,7 +322,7 @@ router.get('/google/callback', async (req: Request, res: Response, next: NextFun
       picture?: string;
     };
 
-    const userId = await upsertSocialUser({
+    const user = await upsertSocialUser({
       provider: 'google',
       providerAccountId: String(profile.id),
       email: profile.email,
@@ -326,12 +334,17 @@ router.get('/google/callback', async (req: Request, res: Response, next: NextFun
       profile: profile as unknown as Record<string, unknown>,
     });
 
-    await createUserSession(req, res, { id: userId, role: 'user', email: profile.email });
+    if (user.status !== 'active') {
+      res.redirect('/auth?error=' + encodeURIComponent('Account is suspended'));
+      return;
+    }
+
+    await createUserSession(req, res, user);
     await recordAuditLog({
-      userId,
+      userId: user.id,
       action: 'user.login.google',
       resourceType: 'user',
-      resourceId: userId,
+      resourceId: user.id,
       ipAddress: req.ip,
       userAgent: req.headers['user-agent'],
     });
@@ -339,14 +352,16 @@ router.get('/google/callback', async (req: Request, res: Response, next: NextFun
     const redirectTarget = parsedCookie.returnTo?.startsWith('/') ? parsedCookie.returnTo : '/dashboard';
     res.redirect(redirectTarget);
   } catch (err) {
-    next(err);
+    const msg = err instanceof AppError ? err.message : 'Google login failed';
+    res.redirect('/auth?error=' + encodeURIComponent(msg));
   }
 });
 
 // --- GitHub OAuth2 Social Login ---
-router.get('/github', (req: Request, res: Response, next: NextFunction) => {
+router.get('/github', (req: Request, res: Response) => {
   if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) {
-    return next(new AppError('GitHub OAuth is not configured', 501, 'OAUTH_NOT_CONFIGURED'));
+    res.redirect('/auth?error=' + encodeURIComponent('GitHub OAuth is not configured'));
+    return;
   }
   const state = randomToken(16);
   const returnTo = typeof req.query.returnTo === 'string' ? req.query.returnTo : '/dashboard';
@@ -437,7 +452,7 @@ router.get('/github/callback', async (req: Request, res: Response, next: NextFun
     const [firstName, ...rest] = (ghUser.name || ghUser.login || '').split(' ');
     const lastName = rest.join(' ');
 
-    const userId = await upsertSocialUser({
+    const user = await upsertSocialUser({
       provider: 'github',
       providerAccountId: String(ghUser.id),
       email,
@@ -449,12 +464,17 @@ router.get('/github/callback', async (req: Request, res: Response, next: NextFun
       profile: ghUser as unknown as Record<string, unknown>,
     });
 
-    await createUserSession(req, res, { id: userId, role: 'user', email });
+    if (user.status !== 'active') {
+      res.redirect('/auth?error=' + encodeURIComponent('Account is suspended'));
+      return;
+    }
+
+    await createUserSession(req, res, user);
     await recordAuditLog({
-      userId,
+      userId: user.id,
       action: 'user.login.github',
       resourceType: 'user',
-      resourceId: userId,
+      resourceId: user.id,
       ipAddress: req.ip,
       userAgent: req.headers['user-agent'],
     });
@@ -462,7 +482,8 @@ router.get('/github/callback', async (req: Request, res: Response, next: NextFun
     const redirectTarget = parsedCookie.returnTo?.startsWith('/') ? parsedCookie.returnTo : '/dashboard';
     res.redirect(redirectTarget);
   } catch (err) {
-    next(err);
+    const msg = err instanceof AppError ? err.message : 'GitHub login failed';
+    res.redirect('/auth?error=' + encodeURIComponent(msg));
   }
 });
 
@@ -476,7 +497,7 @@ async function upsertSocialUser(params: {
   accessToken: string;
   refreshToken: string | null;
   profile: Record<string, unknown>;
-}): Promise<string> {
+}): Promise<{ id: string; role: string; email: string; status: string }> {
   const email = params.email.toLowerCase().trim();
 
   const existingConn = await db
@@ -500,7 +521,13 @@ async function upsertSocialUser(params: {
         updatedAt: new Date(),
       })
       .where(eq(externalConnections.id, existingConn[0].id));
-    return existingConn[0].userId;
+
+    const [existingUser] = await db
+      .select({ id: users.id, role: users.role, email: users.email, status: users.status })
+      .from(users)
+      .where(eq(users.id, existingConn[0].userId))
+      .limit(1);
+    return existingUser;
   }
 
   let [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
@@ -527,7 +554,7 @@ async function upsertSocialUser(params: {
     profile: params.profile,
   });
 
-  return user.id;
+  return { id: user.id, role: user.role, email: user.email, status: user.status };
 }
 
 export default router;

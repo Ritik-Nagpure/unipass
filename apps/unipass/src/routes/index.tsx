@@ -1,4 +1,4 @@
-import { createRoute, redirect } from '@tanstack/react-router';
+import { createRoute, isRedirect, redirect } from '@tanstack/react-router';
 import { rootRoute } from './__root';
 import { api } from '../app/shared/api';
 
@@ -7,11 +7,14 @@ export const indexRoute = createRoute({
   path: '/',
   beforeLoad: async () => {
     try {
-      await api.get('/auth/me');
-    } catch {
-      throw redirect({ to: '/auth' });
+      const res = await api.get('/auth/me');
+      if (res.data?.user?.id) {
+        throw redirect({ to: '/dashboard' });
+      }
+    } catch (err) {
+      if (isRedirect(err)) throw err;
     }
-    throw redirect({ to: '/dashboard' });
+    throw redirect({ to: '/auth' });
   },
   component: () => null,
 });

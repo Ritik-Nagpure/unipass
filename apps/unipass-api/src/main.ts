@@ -3,7 +3,7 @@ import fs from 'fs';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { createApp } from './app';
 import { env } from './config/env';
-import { db } from './infrastructure/database/client';
+import { db, pool } from './infrastructure/database/client';
 import { logger } from './infrastructure/logging/logger';
 
 async function bootstrap() {
@@ -26,9 +26,20 @@ async function bootstrap() {
   }
 
   const app = createApp();
-  app.listen(env.PORT, () => {
+  const server = app.listen(env.PORT, () => {
     logger.info(`UniPass server listening on port ${env.PORT} (${env.NODE_ENV})`);
   });
+
+  const shutdown = async (signal: string) => {
+    logger.info(`Received ${signal}, shutting down gracefully`);
+    server.close(async () => {
+      await pool.end().catch(() => undefined);
+      process.exit(0);
+    });
+  };
+
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
 bootstrap().catch((err) => {

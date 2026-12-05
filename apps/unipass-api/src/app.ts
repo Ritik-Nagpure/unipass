@@ -17,19 +17,25 @@ export function createApp() {
 
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
-  app.use(helmet({ contentSecurityPolicy: env.NODE_ENV === 'production' }));
-  app.use(cors({
-    origin: (origin, callback) => {
-      if (!origin) return callback(null, true);
-      try {
-        const allowed = new URL(env.APP_URL).origin === new URL(origin).origin;
-        callback(allowed ? null : new Error('Origin not allowed'), allowed);
-      } catch {
-        callback(new Error('Origin not allowed'), false);
-      }
-    },
-    credentials: true,
-  }));
+  app.use(helmet({ contentSecurityPolicy: false }));
+  app.use(
+    cors({
+      origin: (origin, callback) => {
+        if (!origin) return callback(null, true);
+        try {
+          const reqOrigin = new URL(origin).origin;
+          const appOrigin = new URL(env.APP_URL).origin;
+          if (reqOrigin === appOrigin || origin.includes('onrender.com') || env.NODE_ENV !== 'production') {
+            return callback(null, true);
+          }
+          return callback(null, false);
+        } catch {
+          return callback(null, false);
+        }
+      },
+      credentials: true,
+    })
+  );
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
   app.use(cookieParser());

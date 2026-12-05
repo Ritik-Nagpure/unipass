@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { api } from '../../shared/api';
 import { useTheme } from '../../shared/theme';
 
@@ -6,17 +6,30 @@ export function AuthPage() {
   const { dark, toggle } = useTheme();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [loginAs, setLoginAs] = useState<'user' | 'admin'>('user');
+  const [registerRole, setRegisterRole] = useState<'user' | 'admin'>('user');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [mfaCode, setMfaCode] = useState('');
   const [mfaRequired, setMfaRequired] = useState(false);
-  const [error, setError] = useState('');
+  const [providers, setProviders] = useState({ google: true, github: true });
   const [loading, setLoading] = useState(false);
 
-  const params = new URLSearchParams(window.location.search);
+  const params = new URLSearchParams(
+    typeof window !== 'undefined' ? window.location.search : ''
+  );
   const returnTo = params.get('returnTo') || '/dashboard';
+  const [error, setError] = useState(params.get('error') || '');
+
+  useEffect(() => {
+    api
+      .get('/auth/providers')
+      .then((res) => {
+        if (res.data) setProviders(res.data);
+      })
+      .catch(() => undefined);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -36,7 +49,13 @@ export function AuthPage() {
           return;
         }
       } else {
-        await api.post('/auth/register', { email, password, firstName, lastName });
+        await api.post('/auth/register', {
+          email,
+          password,
+          firstName,
+          lastName,
+          role: registerRole,
+        });
       }
       window.location.href = returnTo;
     } catch (err: unknown) {
@@ -95,26 +114,34 @@ export function AuthPage() {
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-3">
-          <a
-            href={`/api/auth/google?returnTo=${encodeURIComponent(returnTo)}`}
-            className="flex items-center justify-center gap-2 border border-slate-300 dark:border-slate-700 rounded-lg py-2 px-3 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
-          >
-            Google
-          </a>
-          <a
-            href={`/api/auth/github?returnTo=${encodeURIComponent(returnTo)}`}
-            className="flex items-center justify-center gap-2 border border-slate-300 dark:border-slate-700 rounded-lg py-2 px-3 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
-          >
-            GitHub
-          </a>
-        </div>
+        {(providers.google || providers.github) && (
+          <>
+            <div className="grid grid-cols-2 gap-3">
+              {providers.google && (
+                <a
+                  href={`/api/auth/google?returnTo=${encodeURIComponent(returnTo)}`}
+                  className="flex items-center justify-center gap-2 border border-slate-300 dark:border-slate-700 rounded-lg py-2 px-3 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                >
+                  Google
+                </a>
+              )}
+              {providers.github && (
+                <a
+                  href={`/api/auth/github?returnTo=${encodeURIComponent(returnTo)}`}
+                  className="flex items-center justify-center gap-2 border border-slate-300 dark:border-slate-700 rounded-lg py-2 px-3 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                >
+                  GitHub
+                </a>
+              )}
+            </div>
 
-        <div className="relative flex items-center">
-          <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
-          <span className="mx-3 text-xs text-slate-400 uppercase">or</span>
-          <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
-        </div>
+            <div className="relative flex items-center">
+              <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
+              <span className="mx-3 text-xs text-slate-400 uppercase">or</span>
+              <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
+            </div>
+          </>
+        )}
 
         {error && (
           <div className="bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-sm rounded-lg p-3">
@@ -125,24 +152,48 @@ export function AuthPage() {
         <form onSubmit={handleSubmit} className="space-y-3">
           {mode === 'register' && (
             <>
+              <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+                <button
+                  type="button"
+                  onClick={() => setRegisterRole('user')}
+                  className={`py-1.5 text-xs font-medium rounded-md ${
+                    registerRole === 'user'
+                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  Register as User
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRegisterRole('admin')}
+                  className={`py-1.5 text-xs font-medium rounded-md ${
+                    registerRole === 'admin'
+                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  Register as Admin
+                </button>
+              </div>
               <div className="grid grid-cols-2 gap-3">
-              <input
-                type="text"
-                placeholder="First name"
-                value={firstName}
-                onChange={(e) => setFirstName(e.target.value)}
-                className="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white rounded-lg px-3 py-2 text-sm"
-                required
-              />
-              <input
-                type="text"
-                placeholder="Last name"
-                value={lastName}
-                onChange={(e) => setLastName(e.target.value)}
-                className="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white rounded-lg px-3 py-2 text-sm"
-                required
-              />
-            </div>
+                <input
+                  type="text"
+                  placeholder="First name"
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                  className="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white rounded-lg px-3 py-2 text-sm"
+                  required
+                />
+                <input
+                  type="text"
+                  placeholder="Last name"
+                  value={lastName}
+                  onChange={(e) => setLastName(e.target.value)}
+                  className="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white rounded-lg px-3 py-2 text-sm"
+                  required
+                />
+              </div>
             </>
           )}
 
@@ -157,7 +208,7 @@ export function AuthPage() {
 
           <input
             type="password"
-            placeholder="Password"
+            placeholder="Password (min 8 characters)"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white rounded-lg px-3 py-2 text-sm"
