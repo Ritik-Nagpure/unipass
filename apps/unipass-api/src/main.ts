@@ -20,6 +20,7 @@ async function bootstrap() {
         logger.info('Database migrations applied');
       } catch (err) {
         logger.error('Failed to apply database migrations', { err });
+        throw err;
       }
     }
   }
@@ -30,4 +31,7 @@ async function bootstrap() {
   });
 }
 
-bootstrap();
+bootstrap().catch((err) => {
+  logger.error('Failed to start UniPass server', { err });
+  process.exit(1);
+});

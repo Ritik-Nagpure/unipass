@@ -20,7 +20,6 @@ const registerSchema = z.object({
   password: z.string().min(8),
   firstName: z.string().min(1).max(100).optional().default(''),
   lastName: z.string().min(1).max(100).optional().default(''),
-  role: z.enum(['user', 'admin']).optional().default('user'),
 });
 
 const loginSchema = z.object({
@@ -123,7 +122,7 @@ router.post('/register', async (req: Request, res: Response, next: NextFunction)
         passwordHash,
         firstName: body.firstName,
         lastName: body.lastName,
-        role: body.role,
+        role: 'user',
         emailVerified: false,
       })
       .returning({

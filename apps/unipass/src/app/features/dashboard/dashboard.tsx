@@ -16,6 +16,7 @@ export default function Dashboard() {
   const [newRedirectUri, setNewRedirectUri] = useState('');
   const [createdSecret, setCreatedSecret] = useState<string | null>(null);
   const [mfaSetup, setMfaSetup] = useState<{ secret: string; otpauthUrl: string } | null>(null);
+  const [mfaCode, setMfaCode] = useState('');
   const [newOrgName, setNewOrgName] = useState('');
   const [newOrgSlug, setNewOrgSlug] = useState('');
   const [adminStats, setAdminStats] = useState<{ users: number; clients: number; sessions: number; organizations: number } | null>(null);
@@ -28,6 +29,9 @@ export default function Dashboard() {
   const [assignRoleId, setAssignRoleId] = useState('');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [pwMessage, setPwMessage] = useState('');
 
   const loadAll = async () => {
     const [meRes, clientsRes, consentsRes, sessionsRes, orgsRes, myRolesRes] = await Promise.all([
@@ -102,6 +106,14 @@ export default function Dashboard() {
     await loadAll();
   };
 
+  const handleVerifyMfa = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await api.post('/users/mfa/verify', { code: mfaCode });
+    setMfaCode('');
+    setMfaSetup(null);
+    await loadAll();
+  };
+
   const handleDisableMfa = async () => {
     await api.post('/users/mfa/disable');
     setMfaSetup(null);
@@ -121,57 +133,98 @@ export default function Dashboard() {
     window.location.href = '/auth';
   };
 
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-      <header className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-4 flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-bold">UniPass</h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            {user?.email} {user?.role === 'admin' && '· Admin'}
-          </p>
-        </div>
+    <div className="min-h-screen flex flex-col lg:flex-row bg-[#f8f7fc] dark:bg-[#0d0a1a] text-slate-900 dark:text-slate-100">
+      {/* Mobile Top Bar */}
+      <header className="lg:hidden bg-white dark:bg-[#130f26] border-b border-violet-200/70 dark:border-violet-500/20 px-4 py-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <button
-            onClick={toggle}
-            className="text-sm border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-800"
-          >
-            {dark ? 'Light' : 'Dark'}
-          </button>
-          <button
-            onClick={handleLogout}
-            className="text-sm border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-800"
-          >
-            Sign out
-          </button>
+          <div className="w-7 h-7 rounded-lg bg-violet-600 flex items-center justify-center text-white font-bold text-sm">
+            U
+          </div>
+          <span className="font-bold text-lg">UniPass</span>
         </div>
+        <button
+          onClick={() => setMobileMenuOpen((o) => !o)}
+          className="text-sm border border-violet-200 dark:border-violet-500/30 rounded-lg px-3 py-1.5"
+        >
+          Menu
+        </button>
       </header>
 
-      <div className="max-w-5xl mx-auto p-6 space-y-6">
-        <nav className="flex gap-2 border-b border-slate-200 pb-2">
-          {(
-            [
-              ['apps', 'OAuth Apps'],
-              ['consents', 'Connected Apps'],
-              ['sessions', 'Sessions'],
-              ['profile', 'Profile'],
-              ['security', 'Security & MFA'],
-              ['orgs', 'Organizations'],
-              ...(user?.role === 'admin' ? ([['admin', 'Admin']] as const) : []),
-            ] as const
-          ).map(([key, label]) => (
+      {/* Sidebar */}
+      <aside
+        className={`${
+          mobileMenuOpen ? 'flex' : 'hidden'
+        } lg:flex flex-col w-full lg:w-64 shrink-0 bg-white dark:bg-[#130f26] border-b lg:border-b-0 lg:border-r border-violet-200/70 dark:border-violet-500/20 p-4 justify-between`}
+      >
+        <div className="space-y-6">
+          <div className="hidden lg:flex items-center gap-2.5 px-2">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-500 to-purple-700 flex items-center justify-center text-white font-bold">
+              U
+            </div>
+            <div>
+              <h1 className="text-lg font-bold leading-none">UniPass</h1>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                Identity &amp; Auth
+              </p>
+            </div>
+          </div>
+
+          <nav className="flex flex-col gap-1">
+            {(
+              [
+                ['apps', 'Applications'],
+                ['consents', 'Connected Apps & Roles'],
+                ['sessions', 'Sessions'],
+                ['profile', 'Profile & Settings'],
+                ['security', 'MFA & Security'],
+                ['orgs', 'Organizations'],
+                ...(user?.role === 'admin' ? ([['admin', 'Admin Console']] as const) : []),
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                onClick={() => {
+                  setTab(key);
+                  setMobileMenuOpen(false);
+                }}
+                className={`text-left px-3 py-2 text-sm rounded-lg font-medium transition-colors ${
+                  tab === key
+                    ? 'bg-gradient-to-r from-violet-600 to-purple-600 text-white shadow-sm shadow-violet-500/25'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-violet-50 dark:hover:bg-violet-500/10'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
+        </div>
+
+        <div className="pt-4 mt-4 border-t border-violet-200/70 dark:border-violet-500/20 space-y-2">
+          <p className="text-xs text-slate-500 dark:text-slate-400 truncate px-2">
+            {user?.email} {user?.role === 'admin' && '· Admin'}
+          </p>
+          <div className="grid grid-cols-2 gap-2">
             <button
-              key={key}
-              onClick={() => setTab(key)}
-              className={`px-3 py-1.5 text-sm rounded-lg font-medium ${
-                tab === key
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:bg-slate-200'
-              }`}
+              onClick={toggle}
+              className="text-xs border border-violet-200 dark:border-violet-500/30 rounded-lg px-2.5 py-1.5 hover:bg-violet-50 dark:hover:bg-violet-500/10"
             >
-              {label}
+              {dark ? 'Light' : 'Dark'}
             </button>
-          ))}
-        </nav>
+            <button
+              onClick={handleLogout}
+              className="text-xs border border-violet-200 dark:border-violet-500/30 rounded-lg px-2.5 py-1.5 hover:bg-violet-50 dark:hover:bg-violet-500/10"
+            >
+              Sign out
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6">
 
         {createdSecret && (
           <div className="bg-amber-50 border border-amber-300 rounded-lg p-4 text-sm">
@@ -186,36 +239,56 @@ export default function Dashboard() {
 
         {tab === 'apps' && (
           <div className="space-y-6">
-            <form
-              onSubmit={handleCreateApp}
-              className="bg-white border border-slate-200 rounded-xl p-4 space-y-3"
-            >
-              <h2 className="font-semibold">Register OAuth Application</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <input
-                  type="text"
-                  placeholder="Application Name"
-                  value={newAppName}
-                  onChange={(e) => setNewAppName(e.target.value)}
-                  className="border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                  required
-                />
-                <input
-                  type="url"
-                  placeholder="Redirect URI (e.g. https://app.example.com/callback)"
-                  value={newRedirectUri}
-                  onChange={(e) => setNewRedirectUri(e.target.value)}
-                  className="border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                  required
-                />
-              </div>
-              <button
-                type="submit"
-                className="bg-slate-900 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-slate-800"
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <form
+                onSubmit={handleCreateApp}
+                className="bg-white dark:bg-[#130f26] border border-violet-200/80 dark:border-violet-500/25 rounded-2xl p-5 space-y-4"
               >
-                Create Application
-              </button>
-            </form>
+                <h2 className="font-semibold text-base">Register New Application</h2>
+                <div className="space-y-3">
+                  <input
+                    type="text"
+                    placeholder="Application Name"
+                    value={newAppName}
+                    onChange={(e) => setNewAppName(e.target.value)}
+                    className="w-full border border-violet-200 dark:border-violet-500/30 bg-white dark:bg-[#0d0a1a] rounded-lg px-3 py-2 text-sm"
+                    required
+                  />
+                  <input
+                    type="url"
+                    placeholder="Redirect URI (e.g. https://myapp.com/callback)"
+                    value={newRedirectUri}
+                    onChange={(e) => setNewRedirectUri(e.target.value)}
+                    className="w-full border border-violet-200 dark:border-violet-500/30 bg-white dark:bg-[#0d0a1a] rounded-lg px-3 py-2 text-sm"
+                    required
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="w-full bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 text-white rounded-lg px-4 py-2.5 text-sm font-medium"
+                >
+                  Register &amp; Generate
+                </button>
+              </form>
+
+              <div className="bg-white dark:bg-[#130f26] border border-violet-200/80 dark:border-violet-500/25 rounded-2xl p-5 space-y-3">
+                <h2 className="font-semibold text-base">OIDC &amp; OAuth2 Endpoints</h2>
+                <div className="space-y-2 text-xs">
+                  <div>
+                    <p className="text-slate-500 dark:text-slate-400 mb-1">OIDC Discovery</p>
+                    <code className="block bg-slate-100 dark:bg-[#0d0a1a] border border-violet-200/60 dark:border-violet-500/20 rounded-lg px-3 py-2 break-all">
+                      {window.location.origin}/.well-known/openid-configuration
+                    </code>
+                  </div>
+                  <div>
+                    <p className="text-slate-500 dark:text-slate-400 mb-1">JWKS URI</p>
+                    <code className="block bg-slate-100 dark:bg-[#0d0a1a] border border-violet-200/60 dark:border-violet-500/20 rounded-lg px-3 py-2 break-all">
+                      {window.location.origin}/.well-known/jwks.json
+                    </code>
+                  </div>
+                </div>
+              </div>
+            </div>
 
             <div className="space-y-3">
               {clients.length === 0 ? (
@@ -376,32 +449,87 @@ export default function Dashboard() {
         )}
 
         {tab === 'security' && (
-          <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-4">
-            <h2 className="font-semibold">Multi-Factor Authentication (TOTP)</h2>
-            <p className="text-sm text-slate-600">
-              Status: {user?.mfaEnabled ? 'Enabled' : 'Disabled'}
-            </p>
-            {user?.mfaEnabled ? (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="bg-white dark:bg-[#130f26] border border-violet-200/80 dark:border-violet-500/25 rounded-2xl p-5 space-y-4">
+              <h2 className="font-semibold">Multi-Factor Authentication (TOTP)</h2>
+              <p className="text-sm text-slate-600 dark:text-slate-400">
+                Status:{' '}
+                <span className={user?.mfaEnabled ? 'text-emerald-500 font-medium' : ''}>
+                  {user?.mfaEnabled ? 'Active' : 'Disabled'}
+                </span>
+              </p>
+              {user?.mfaEnabled ? (
+                <button
+                  onClick={handleDisableMfa}
+                  className="text-sm border border-red-300 dark:border-red-500/40 text-red-600 dark:text-red-400 rounded-lg px-4 py-2 hover:bg-red-50 dark:hover:bg-red-950/30"
+                >
+                  Disable MFA
+                </button>
+              ) : (
+                <button
+                  onClick={handleEnableMfa}
+                  className="text-sm bg-gradient-to-r from-violet-600 to-purple-600 text-white rounded-lg px-4 py-2"
+                >
+                  Setup New Method
+                </button>
+              )}
+              {mfaSetup && (
+                <div className="bg-slate-50 dark:bg-[#0d0a1a] border border-violet-200 dark:border-violet-500/20 rounded-lg p-3 text-xs space-y-1">
+                  <p className="font-semibold">Add this secret to your authenticator app:</p>
+                  <code className="break-all">{mfaSetup.secret}</code>
+                  <form onSubmit={handleVerifyMfa} className="pt-2 flex gap-2">
+                    <input
+                      value={mfaCode}
+                      onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      inputMode="numeric"
+                      pattern="[0-9]{6}"
+                      placeholder="6-digit code"
+                      required
+                      className="flex-1 border border-violet-200 dark:border-violet-500/30 bg-white dark:bg-[#130f26] rounded-lg px-3 py-2"
+                    />
+                    <button type="submit" className="bg-violet-600 text-white rounded-lg px-3 py-2">
+                      Verify
+                    </button>
+                  </form>
+                </div>
+              )}
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setPwMessage('');
+                await api.post('/users/password', { currentPassword, newPassword });
+                setCurrentPassword('');
+                setNewPassword('');
+                setPwMessage('Password updated.');
+              }}
+              className="bg-white dark:bg-[#130f26] border border-violet-200/80 dark:border-violet-500/25 rounded-2xl p-5 space-y-3"
+            >
+              <h2 className="font-semibold">Change Password</h2>
+              <input
+                type="password"
+                placeholder="Current Password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                className="w-full border border-violet-200 dark:border-violet-500/30 bg-white dark:bg-[#0d0a1a] rounded-lg px-3 py-2 text-sm"
+              />
+              <input
+                type="password"
+                placeholder="New Password (min 8 chars)"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                className="w-full border border-violet-200 dark:border-violet-500/30 bg-white dark:bg-[#0d0a1a] rounded-lg px-3 py-2 text-sm"
+                required
+              />
+              {pwMessage && <p className="text-xs text-emerald-500">{pwMessage}</p>}
               <button
-                onClick={handleDisableMfa}
-                className="text-sm border border-red-300 text-red-700 rounded-lg px-4 py-2 hover:bg-red-50"
+                type="submit"
+                className="bg-gradient-to-r from-violet-600 to-purple-600 text-white rounded-lg px-4 py-2 text-sm font-medium"
               >
-                Disable MFA
+                Update Password
               </button>
-            ) : (
-              <button
-                onClick={handleEnableMfa}
-                className="text-sm bg-slate-900 text-white rounded-lg px-4 py-2 hover:bg-slate-800"
-              >
-                Enable MFA
-              </button>
-            )}
-            {mfaSetup && (
-              <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs space-y-1">
-                <p className="font-semibold">Add this secret to your authenticator app:</p>
-                <code>{mfaSetup.secret}</code>
-              </div>
-            )}
+            </form>
           </div>
         )}
 
@@ -580,7 +708,7 @@ export default function Dashboard() {
             </div>
           </div>
         )}
-      </div>
+      </main>
     </div>
   );
 }

@@ -6,7 +6,6 @@ export function AuthPage() {
   const { dark, toggle } = useTheme();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [loginAs, setLoginAs] = useState<'user' | 'admin'>('user');
-  const [registerRole, setRegisterRole] = useState<'user' | 'admin'>('user');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [firstName, setFirstName] = useState('');
@@ -37,7 +36,7 @@ export function AuthPage() {
           return;
         }
       } else {
-        await api.post('/auth/register', { email, password, firstName, lastName, role: registerRole });
+        await api.post('/auth/register', { email, password, firstName, lastName });
       }
       window.location.href = returnTo;
     } catch (err: unknown) {
@@ -51,8 +50,8 @@ export function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 px-4">
-      <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm p-6 space-y-5">
+    <div className="min-h-screen flex items-center justify-center bg-[#f8f7fc] dark:bg-[#0d0a1a] px-4 py-8">
+      <div className="w-full max-w-md bg-white dark:bg-[#130f26] border border-violet-200/80 dark:border-violet-500/25 rounded-2xl shadow-lg shadow-violet-500/5 p-6 space-y-5">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold text-slate-900 dark:text-white">UniPass</h1>
@@ -126,30 +125,6 @@ export function AuthPage() {
         <form onSubmit={handleSubmit} className="space-y-3">
           {mode === 'register' && (
             <>
-              <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
-                <button
-                  type="button"
-                  onClick={() => setRegisterRole('user')}
-                  className={`py-1.5 text-xs font-medium rounded-md ${
-                    registerRole === 'user'
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400'
-                  }`}
-                >
-                  Register as User
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRegisterRole('admin')}
-                  className={`py-1.5 text-xs font-medium rounded-md ${
-                    registerRole === 'admin'
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400'
-                  }`}
-                >
-                  Register as Admin
-                </button>
-              </div>
               <div className="grid grid-cols-2 gap-3">
               <input
                 type="text"
@@ -203,7 +178,7 @@ export function AuthPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-lg py-2 text-sm font-medium hover:bg-slate-800 dark:hover:bg-slate-200 disabled:opacity-50"
+            className="w-full bg-violet-600 hover:bg-violet-700 text-white rounded-lg py-2.5 text-sm font-medium transition-colors disabled:opacity-50"
           >
             {loading
               ? 'Please wait...'

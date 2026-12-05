@@ -13,10 +13,18 @@ export function csrfProtection(req: Request, _res: Response, next: NextFunction)
 
   const origin = req.headers.origin;
   const referer = req.headers.referer;
-  if (origin && env.NODE_ENV === 'production' && !origin.startsWith(env.APP_URL)) {
+  const isAllowed = (value: string) => {
+    try {
+      return new URL(value).origin === new URL(env.APP_URL).origin;
+    } catch {
+      return false;
+    }
+  };
+
+  if (origin && env.NODE_ENV === 'production' && !isAllowed(origin)) {
     return next(new AppError('Invalid request origin', 403, 'CSRF_FORBIDDEN'));
   }
-  if (!origin && referer && env.NODE_ENV === 'production' && !referer.startsWith(env.APP_URL)) {
+  if (!origin && referer && env.NODE_ENV === 'production' && !isAllowed(referer)) {
     return next(new AppError('Invalid request referer', 403, 'CSRF_FORBIDDEN'));
   }
 

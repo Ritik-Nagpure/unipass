@@ -4,6 +4,7 @@ import fs from 'fs';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
+import { env } from './config/env';
 import apiRoutes from './routes';
 import oauthRoutes from './routes/oauth.routes';
 import oidcRoutes from './routes/oidc.routes';
@@ -15,8 +16,20 @@ export function createApp() {
   const app = express();
 
   app.set('trust proxy', 1);
-  app.use(helmet({ contentSecurityPolicy: false }));
-  app.use(cors({ origin: true, credentials: true }));
+  app.disable('x-powered-by');
+  app.use(helmet({ contentSecurityPolicy: env.NODE_ENV === 'production' }));
+  app.use(cors({
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, true);
+      try {
+        const allowed = new URL(env.APP_URL).origin === new URL(origin).origin;
+        callback(allowed ? null : new Error('Origin not allowed'), allowed);
+      } catch {
+        callback(new Error('Origin not allowed'), false);
+      }
+    },
+    credentials: true,
+  }));
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
   app.use(cookieParser());
